@@ -25,6 +25,10 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Authentication setup
+
+Copy `.env.example` to `.env` and fill in the Google client IDs. The mobile app sends the Google `idToken` to `POST /api/v1/auth/google`, and password reset uses `POST /api/v1/auth/password/forgot` then `POST /api/v1/auth/password/reset`. Without client IDs, the Google button displays a configuration message instead of opening a sign-in flow.
+
 ## Get a fresh project
 
 When you're ready, run:
