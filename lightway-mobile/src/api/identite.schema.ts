@@ -329,7 +329,7 @@ export interface components {
              * @description Fermer toutes les sessions de l'utilisateur, sur tous ses appareils.
              * @default false
              */
-            partout: boolean;
+            partout?: boolean;
         };
         ReinitialisationDto: {
             identifiant: components["schemas"]["Identifiant"];

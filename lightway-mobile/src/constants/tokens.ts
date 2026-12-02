@@ -1,7 +1,7 @@
 export const colors = {
   // Marque & accents
-  orange: '#FA7F02',
-  orangeSoft: 'rgba(250, 127, 2, 0.14)',
+  orange: '#FA7E02',
+  orangeSoft: 'rgba(250, 126, 2, 0.14)',
 
   // Neutres de la charte
   black: '#000000',

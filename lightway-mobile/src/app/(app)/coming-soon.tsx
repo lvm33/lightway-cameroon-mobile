@@ -38,7 +38,7 @@ export default function ComingSoonScreen() {
                     width: 2 * glow.size * scale,
                     height: 2 * glow.size * scale,
                     borderRadius: glow.size * scale,
-                    backgroundColor: `rgba(250, 127, 2, ${glow.alpha})`,
+                    backgroundColor: `rgba(250, 126, 2, ${glow.alpha})`,
                   },
                 ]}
               />
@@ -51,7 +51,7 @@ export default function ComingSoonScreen() {
                   {
                     top: (462 + index * 36.4) * scale,
                     height: 37 * scale,
-                    backgroundColor: `rgba(250, 127, 2, ${alpha})`,
+                    backgroundColor: `rgba(250, 126, 2, ${alpha})`,
                   },
                 ]}
               />

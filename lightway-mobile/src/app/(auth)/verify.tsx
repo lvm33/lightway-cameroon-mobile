@@ -15,6 +15,7 @@ import { AppButton } from '@/components/AppButton';
 import { OtpCodeInput } from '@/components/OtpCodeInput';
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { useAuth } from '@/context/AuthContext';
+import { AuthApiError, resendVerificationCode, verifyAccount } from '@/services/authApi';
 import { isEmail, maskContact } from '@/utils/contact';
 
 /** Le code envoyé fait 6 chiffres (A2 : valable 10 minutes, 5 essais). */
@@ -26,10 +27,10 @@ const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padSta
 
 export default function VerifyOtpScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ phone?: string }>();
+  const params = useLocalSearchParams<{ identifiant?: string }>();
   const { setSession } = useAuth();
 
-  const contact = params.phone ?? '';
+  const contact = typeof params.identifiant === 'string' ? params.identifiant : '';
   const byEmail = isEmail(contact);
   const contactDisplay = contact ? maskContact(contact) : byEmail ? 'votre adresse' : 'votre numéro';
 
@@ -37,6 +38,8 @@ export default function VerifyOtpScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [seconds, setSeconds] = useState(RESEND_DELAY);
+  const [codeError, setCodeError] = useState(false);
+  const [resending, setResending] = useState(false);
 
   // Compte à rebours avant de pouvoir renvoyer le code.
   useEffect(() => {
@@ -48,6 +51,7 @@ export default function VerifyOtpScreen() {
   const handleCodeChange = (value: string) => {
     setCode(value);
     setErrorMessage(null);
+    setCodeError(false);
   };
 
   const handleVerify = async () => {
@@ -57,26 +61,46 @@ export default function VerifyOtpScreen() {
       return;
     }
 
+    if (!contact) {
+      setErrorMessage('Identifiant manquant. Recommencez l’inscription.');
+      return;
+    }
+
     setVerifying(true);
     try {
-      // TODO : appeler POST /auth/verify quand l'inscription passera par l'API.
-      await setSession({
-        accessToken: 'local_dev_access_token',
-        refreshToken: 'local_dev_refresh_token',
-      });
+      const tokens = await verifyAccount(contact, code);
+      await setSession(tokens);
       router.replace('/(app)');
-    } catch {
-      setErrorMessage('Impossible de valider le code pour le moment.');
+    } catch (error) {
+      if (error instanceof AuthApiError) {
+        setErrorMessage(error.message);
+        setCodeError(error.code === 'CODE_INVALIDE' || error.code === 'CODE_EXPIRE');
+        // Code expiré ou essais épuisés : on peut en redemander un tout de suite.
+        if (error.code === 'CODE_EXPIRE') setSeconds(0);
+      } else {
+        setErrorMessage('Impossible de valider le code pour le moment.');
+      }
     } finally {
       setVerifying(false);
     }
   };
 
-  const handleResend = () => {
-    // TODO : appeler POST /auth/verify/resend.
-    setCode('');
+  const handleResend = async () => {
+    if (!contact || resending) return;
+    setResending(true);
     setErrorMessage(null);
-    setSeconds(RESEND_DELAY);
+    try {
+      await resendVerificationCode(contact);
+      setCode('');
+      setCodeError(false);
+      setSeconds(RESEND_DELAY);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof AuthApiError ? error.message : 'Impossible de renvoyer le code pour le moment.',
+      );
+    } finally {
+      setResending(false);
+    }
   };
 
   return (
@@ -111,7 +135,12 @@ export default function VerifyOtpScreen() {
           <View style={styles.card}>
             {errorMessage ? <ErrorBanner message={errorMessage} /> : null}
 
-            <OtpCodeInput value={code} onChange={handleCodeChange} length={CODE_LENGTH} />
+            <OtpCodeInput
+              value={code}
+              onChange={handleCodeChange}
+              length={CODE_LENGTH}
+              error={codeError}
+            />
 
             <View style={styles.resend}>
               {seconds > 0 ? (
@@ -121,7 +150,8 @@ export default function VerifyOtpScreen() {
                 </Text>
               ) : (
                 <Pressable
-                  onPress={handleResend}
+                  onPress={() => void handleResend()}
+                  disabled={resending}
                   accessibilityRole="button"
                   style={({ pressed }) => pressed && styles.pressed}
                 >

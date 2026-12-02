@@ -12,13 +12,14 @@ interface OtpCodeInputProps {
   value: string;
   onChange: (code: string) => void;
   length?: number;
-  error?: string;
+  /** Message affiché sous les cases, ou true pour seulement passer les cases en rouge. */
+  error?: string | boolean;
 }
 
 export function OtpCodeInput({
   value,
   onChange,
-  length = 5,
+  length = 6,
   error,
 }: OtpCodeInputProps) {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -60,11 +61,15 @@ export function OtpCodeInput({
         onChangeText={handleChangeText}
         keyboardType="number-pad"
         textContentType="oneTimeCode"
+        autoComplete="one-time-code"
+        accessibilityLabel={`Code de vérification à ${length} chiffres`}
         maxLength={length}
         style={styles.hiddenInput}
       />
 
-      {Boolean(error) && <Text style={styles.errorText}>{error}</Text>}
+      {typeof error === 'string' && error.length > 0 && (
+        <Text style={styles.errorText}>{error}</Text>
+      )}
     </View>
   );
 }

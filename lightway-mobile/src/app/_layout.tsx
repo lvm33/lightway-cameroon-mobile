@@ -15,8 +15,14 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  const { isAuthenticated, isGuest } = useAuth();
+  const { isReady, isAuthenticated, isGuest } = useAuth();
   const hasSession = isAuthenticated || isGuest;
+
+  // Tant que la session enregistrée n'est pas relue, on n'affiche rien : sinon l'écran
+  // de connexion apparaîtrait un instant avant la redirection vers (app).
+  if (!isReady) {
+    return null;
+  }
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

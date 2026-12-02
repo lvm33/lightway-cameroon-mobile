@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import {
   KeyboardAvoidingView,
@@ -24,7 +24,14 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { FormField } from '@/components/FormField';
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { useAuth } from '@/context/AuthContext';
-import { AuthApiError, loginWithGoogle } from '@/services/authApi';
+import {
+  AuthApiError,
+  login,
+  loginWithGoogle,
+  register,
+  resendVerificationCode,
+} from '@/services/authApi';
+import { normalizeIdentifiant, splitFullName } from '@/utils/contact';
 
 type AuthMode = 'login' | 'register';
 
@@ -44,6 +51,12 @@ function validatePassword(password: string): string | null {
   return null;
 }
 
+/** Message du verrouillage temporaire (429), à partir de l'en-tête Retry-After. */
+function lockMessage(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return `Trop de tentatives. Réessayez dans ${minutes} minute${minutes > 1 ? 's' : ''}.`;
+}
+
 export default function AuthIndexScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ passwordReset?: string }>();
@@ -60,6 +73,17 @@ export default function AuthIndexScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [cguAccepted, setCguAccepted] = useState(false);
+  // Fin du verrouillage temporaire après trop d'échecs de connexion (réponse 429).
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (lockedUntil === null) return;
+    const timer = setTimeout(() => {
+      setLockedUntil(null);
+      setErrorMessage(null);
+    }, Math.max(0, lockedUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [lockedUntil]);
 
   const isLogin = mode === 'login';
   const passwordResetDone = params.passwordReset === '1';
@@ -73,41 +97,72 @@ export default function AuthIndexScreen() {
 
   const handleSubmit = async () => {
     setErrorMessage(null);
+    const identifiant = normalizeIdentifiant(phone);
 
-    const trimmedPhone = phone.trim();
-    if (!trimmedPhone) {
-      setErrorMessage('Veuillez saisir votre numéro de téléphone.');
+    if (!identifiant) {
+      setErrorMessage('Veuillez saisir votre e-mail ou votre numéro de téléphone.');
       return;
     }
 
-    if (mode === 'register' && !fullName.trim()) {
-      setErrorMessage('Veuillez saisir votre nom complet.');
-      return;
-    }
-
-    const passwordError = validatePassword(password);
-    if (passwordError) {
-      setErrorMessage(passwordError);
-      return;
+    if (isLogin) {
+      // Aucune règle de robustesse à la connexion : le serveur compare simplement.
+      if (!password) {
+        setErrorMessage('Veuillez saisir votre mot de passe.');
+        return;
+      }
+    } else {
+      if (!splitFullName(fullName)) {
+        setErrorMessage('Veuillez saisir votre prénom et votre nom.');
+        return;
+      }
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        setErrorMessage(passwordError);
+        return;
+      }
+      if (!cguAccepted) {
+        setErrorMessage('Veuillez accepter les conditions d’utilisation.');
+        return;
+      }
     }
 
     setSubmitting(true);
     try {
-      if (mode === 'register') {
-        router.push({
-          pathname: '/(auth)/verify',
-          params: { phone: trimmedPhone },
-        });
+      if (isLogin) {
+        const tokens = await login(identifiant, password);
+        await setSession(tokens);
+        router.replace('/(app)');
         return;
       }
 
-      await setSession({
-        accessToken: 'local_dev_access_token',
-        refreshToken: 'local_dev_refresh_token',
+      const names = splitFullName(fullName)!;
+      await register({
+        ...names,
+        identifiant,
+        motDePasse: password,
+        accepteConditions: true,
+        // Demandé au premier usage de la carte, pas à l'inscription (cahier de conception).
+        consentementLocalisation: false,
       });
-      router.replace('/(app)');
-    } catch {
-      setErrorMessage('Impossible de traiter votre demande pour le moment.');
+      router.push({ pathname: '/(auth)/verify', params: { identifiant } });
+    } catch (error) {
+      if (!(error instanceof AuthApiError)) {
+        setErrorMessage('Impossible de traiter votre demande pour le moment.');
+        return;
+      }
+      if (error.code === 'COMPTE_NON_VERIFIE') {
+        // Compte créé mais jamais vérifié : on renvoie un code et on ouvre sa saisie.
+        await resendVerificationCode(identifiant).catch(() => undefined);
+        router.push({ pathname: '/(auth)/verify', params: { identifiant } });
+        return;
+      }
+      if (error.code === 'TROP_DE_TENTATIVES') {
+        const seconds = error.retryAfter ?? 15 * 60;
+        setLockedUntil(Date.now() + seconds * 1000);
+        setErrorMessage(lockMessage(seconds));
+        return;
+      }
+      setErrorMessage(error.message);
     } finally {
       setSubmitting(false);
     }
@@ -169,7 +224,7 @@ export default function AuthIndexScreen() {
     setErrorMessage(null);
     router.push({
       pathname: '/(auth)/forgot-password',
-      params: { identifiant: phone.trim() },
+      params: { identifiant: normalizeIdentifiant(phone) },
     });
   };
 
@@ -207,7 +262,7 @@ export default function AuthIndexScreen() {
                       right: (-glow.size / 2) * scale,
                       top: (-glow.size / 2) * scale,
                       borderRadius: (glow.size / 2) * scale,
-                      backgroundColor: `rgba(250, 127, 2, ${glow.alpha})`,
+                      backgroundColor: `rgba(250, 126, 2, ${glow.alpha})`,
                     },
                   ]}
                 />
@@ -383,7 +438,7 @@ export default function AuthIndexScreen() {
                 ]}
               >
                 <FormField
-                  label="Nom complet"
+                  label="Prénom et nom"
                   placeholder="Aïcha Ndong"
                   value={fullName}
                   onChangeText={setFullName}
@@ -406,10 +461,12 @@ export default function AuthIndexScreen() {
             >
               <FormField
                 label="E-mail ou téléphone"
-                placeholder={isLogin ? 'aicha.ndong@exemple.cm' : '+237 6XX XX XX XX'}
+                placeholder={isLogin ? 'aicha.ndong@exemple.cm' : 'E-mail ou +237 6XX XX XX XX'}
                 value={phone}
                 onChangeText={setPhone}
-                keyboardType="phone-pad"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
                 scale={scale}
                 leftIcon={fieldIcon(
                   isLogin
@@ -551,6 +608,7 @@ export default function AuthIndexScreen() {
               title={isLogin ? 'Se connecter' : 'Créer mon compte'}
               onPress={() => void handleSubmit()}
               loading={submitting}
+              disabled={isLogin && lockedUntil !== null}
               scale={scale}
               style={[
                 styles.cta,

@@ -7,9 +7,11 @@ import React, {
   useState,
 } from 'react';
 import { setOnUnauthorized } from '@/api/client';
+import { logout as logoutOnServer } from '@/services/authApi';
 import {
   clearSessionTokens,
   getAccessToken,
+  getRefreshToken,
   saveSessionTokens,
   type SessionTokens,
 } from '@/services/sessionStorage';
@@ -31,6 +33,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isGuest, setIsGuest] = useState(false);
 
   const logout = useCallback(async () => {
+    // Ferme d'abord la session côté serveur (révocation du refreshToken), sans bloquer
+    // la déconnexion locale si le réseau est indisponible.
+    const refreshToken = await getRefreshToken().catch(() => null);
+    if (refreshToken) {
+      await logoutOnServer(refreshToken).catch(() => undefined);
+    }
     await clearSessionTokens();
     setIsAuthenticated(false);
     setIsGuest(false);

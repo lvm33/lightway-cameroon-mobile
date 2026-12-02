@@ -2,12 +2,13 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { publicClient } from '@/api/client';
 import type { components } from '@/api/identite.schema';
+import { errorMessage, isCodeErreur, type CodeErreur } from '@/i18n/errorMessages';
 
 type Schemas = components['schemas'];
 
 export type InscriptionInput = Schemas['InscriptionDto'];
 export type ReinitialisationInput = Schemas['ReinitialisationDto'];
-export type CodeErreur = Schemas['CodeErreur'];
+export type { CodeErreur };
 export type Jetons = Schemas['JetonsDto'];
 export type Utilisateur = Schemas['UtilisateurResumeDto'];
 export type CanalCode = Schemas['CodeEnvoyeDto']['canal'];
@@ -22,27 +23,6 @@ export interface FieldError {
   champ: string;
   message: string;
 }
-
-/** Message affiché pour chaque code d'erreur du contrat. */
-const ERROR_MESSAGES: Record<CodeErreur, string> = {
-  VALIDATION: 'Veuillez vérifier les informations saisies.',
-  IDENTIFIANT_EXISTANT: 'Cet identifiant est déjà utilisé.',
-  CODE_INVALIDE: 'Ce code est incorrect. Vérifiez-le et réessayez.',
-  CODE_EXPIRE: 'Ce code a expiré. Demandez-en un nouveau.',
-  IDENTIFIANTS_INCORRECTS: 'Identifiant ou mot de passe incorrect.',
-  COMPTE_NON_VERIFIE: 'Veuillez vérifier votre compte avant de vous connecter.',
-  COMPTE_SUSPENDU: 'Ce compte est suspendu. Contactez le support.',
-  JETON_GOOGLE_INVALIDE: 'La connexion Google est invalide ou a expiré. Réessayez.',
-  SESSION_EXPIREE: 'Votre session a expiré. Veuillez vous reconnecter.',
-  MOT_DE_PASSE_FAIBLE:
-    'Le mot de passe doit contenir 10 caractères, une majuscule, une minuscule et un chiffre.',
-  TROP_DE_TENTATIVES: 'Trop de tentatives. Veuillez réessayer plus tard.',
-  NON_AUTHENTIFIE: 'Veuillez vous connecter pour continuer.',
-  ACCES_INTERDIT: "Vous n'avez pas accès à cette fonctionnalité.",
-  ERREUR_INTERNE: 'Une erreur est survenue. Veuillez réessayer.',
-};
-
-const DEFAULT_MESSAGE = 'Une erreur est survenue. Veuillez réessayer.';
 
 export class AuthApiError extends Error {
   readonly status: number;
@@ -66,10 +46,6 @@ export class AuthApiError extends Error {
   }
 }
 
-function isCodeErreur(value: unknown): value is CodeErreur {
-  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, value);
-}
-
 /** Transforme une réponse d'erreur RFC 9457 (application/problem+json) en AuthApiError. */
 function toAuthError(problem: unknown, response: Response): AuthApiError {
   const body = (typeof problem === 'object' && problem !== null ? problem : {}) as {
@@ -81,7 +57,7 @@ function toAuthError(problem: unknown, response: Response): AuthApiError {
   const title = typeof body.title === 'string' && body.title.length > 0 ? body.title : undefined;
   const retryAfter = Number(response.headers.get('Retry-After'));
 
-  return new AuthApiError(code ? ERROR_MESSAGES[code] : (title ?? DEFAULT_MESSAGE), response.status, {
+  return new AuthApiError(code ? errorMessage(code) : (title ?? errorMessage('DEFAUT')), response.status, {
     code,
     retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     fieldErrors: Array.isArray(body.erreurs) ? (body.erreurs as FieldError[]) : undefined,
@@ -97,7 +73,7 @@ async function call<T>(request: Promise<{ data?: T; error?: unknown; response: R
   try {
     result = await request;
   } catch {
-    throw new AuthApiError('Impossible de contacter le serveur. Vérifiez votre connexion.', 0);
+    throw new AuthApiError(errorMessage('RESEAU'), 0);
   }
   if (!result.response.ok) {
     throw toAuthError(result.error, result.response);
@@ -108,7 +84,7 @@ async function call<T>(request: Promise<{ data?: T; error?: unknown; response: R
 /** Vérifie qu'une réponse de connexion contient les deux jetons attendus par le mobile. */
 function toTokens(jetons: Jetons | undefined): AuthTokens {
   if (!jetons?.accessToken || !jetons.refreshToken) {
-    throw new AuthApiError('La réponse de connexion est incomplète. Réessayez.', 0);
+    throw new AuthApiError(errorMessage('REPONSE_INCOMPLETE'), 0);
   }
   return { accessToken: jetons.accessToken, refreshToken: jetons.refreshToken };
 }
@@ -154,7 +130,7 @@ export async function login(identifiant: string, motDePasse: string): Promise<Au
   );
   if ('secondFacteurRequis' in data) {
     // Second facteur réservé aux administrateurs, qui passent par la plateforme web.
-    throw new AuthApiError('Ce compte doit se connecter depuis la plateforme web.', 200);
+    throw new AuthApiError(errorMessage('SECOND_FACTEUR'), 200);
   }
   return toTokens(data);
 }
