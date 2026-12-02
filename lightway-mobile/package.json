@@ -44,7 +44,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "api:types": "npx --yes openapi-typescript@7.13.0 docs/api/identite.openapi.yaml -o src/api/identite.schema.ts",
+    "api:mock": "npx --yes @stoplight/prism-cli@5 mock docs/api/identite.openapi.yaml --host 0.0.0.0 --port 4010"
   },
   "private": true
 }
