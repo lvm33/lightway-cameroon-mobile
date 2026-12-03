@@ -6,6 +6,7 @@ import {
   requestPasswordReset,
   verifyAccount,
 } from '../authApi';
+import { deviceLanguage } from '@/i18n/errorMessages';
 import { fetchMock, JETONS, json, sentRequest } from '../../../test/http';
 
 beforeEach(() => fetchMock.mockReset());
@@ -79,10 +80,16 @@ describe('autres routes', () => {
     consentementLocalisation: false,
   };
 
-  it('register renvoie le canal du code', async () => {
+  it('register renvoie le canal du code et transmet la langue du téléphone', async () => {
     fetchMock.mockResolvedValueOnce(json(201, { canal: 'SMS' }));
     await expect(register(saisie)).resolves.toBe('SMS');
-    expect(await sentRequest().json()).toEqual(saisie);
+    expect(await sentRequest().json()).toEqual({ ...saisie, langue: deviceLanguage() });
+  });
+
+  it('register garde une langue choisie explicitement', async () => {
+    fetchMock.mockResolvedValueOnce(json(201, { canal: 'SMS' }));
+    await register({ ...saisie, langue: 'en' });
+    expect((await sentRequest().json()).langue).toBe('en');
   });
 
   it('register transmet IDENTIFIANT_EXISTANT et le détail des erreurs de validation', async () => {

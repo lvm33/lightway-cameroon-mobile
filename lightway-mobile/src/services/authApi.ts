@@ -2,7 +2,7 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { publicClient } from '@/api/client';
 import type { components } from '@/api/identite.schema';
-import { errorMessage, isCodeErreur, type CodeErreur } from '@/i18n/errorMessages';
+import { deviceLanguage, errorMessage, isCodeErreur, type CodeErreur } from '@/i18n/errorMessages';
 
 type Schemas = components['schemas'];
 
@@ -98,9 +98,13 @@ function getDeviceLabel(): string {
 
 // ------------------------------------------------------------------ inscription
 
-/** POST /register : crée le compte et envoie un code de vérification ; renvoie le canal utilisé. */
+/**
+ * POST /register : crée le compte et envoie un code de vérification ; renvoie le canal utilisé.
+ * Sans langue précisée, celle du téléphone est transmise : les codes arrivent dans cette langue.
+ */
 export async function register(input: InscriptionInput): Promise<CanalCode> {
-  const data = await call(publicClient.POST('/api/v1/auth/register', { body: input }));
+  const body = { ...input, langue: input.langue ?? deviceLanguage() };
+  const data = await call(publicClient.POST('/api/v1/auth/register', { body }));
   return data.canal;
 }
 
@@ -135,11 +139,14 @@ export async function login(identifiant: string, motDePasse: string): Promise<Au
   return toTokens(data);
 }
 
-/** POST /google : connexion, ou création du compte, avec l'idToken obtenu auprès de Google. */
+/**
+ * POST /google : connexion, ou création du compte, avec l'idToken obtenu auprès de Google.
+ * La langue du téléphone ne sert que si le compte est créé à cette occasion.
+ */
 export async function loginWithGoogle(idToken: string): Promise<AuthTokens> {
   const data = await call(
     publicClient.POST('/api/v1/auth/google', {
-      body: { idToken, appareil: getDeviceLabel() },
+      body: { idToken, appareil: getDeviceLabel(), langue: deviceLanguage() },
     }),
   );
   return toTokens(data);

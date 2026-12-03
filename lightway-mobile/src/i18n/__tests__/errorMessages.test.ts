@@ -10,8 +10,8 @@ const codes = [...bloc.matchAll(/^\s+- ([A-Z_]+)\s*$/gm)].map((m) => m[1]);
 type Cle = keyof typeof ERROR_MESSAGES.fr;
 
 describe('messages d’erreur', () => {
-  it('lit les 14 codes du contrat', () => {
-    expect(codes).toHaveLength(14);
+  it('lit les 18 codes du contrat (service et passerelle)', () => {
+    expect(codes).toHaveLength(18);
   });
 
   it.each(codes)('%s a un message en français et en anglais', (code) => {

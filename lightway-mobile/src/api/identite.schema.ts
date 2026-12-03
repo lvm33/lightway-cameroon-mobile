@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/health/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vérifier que le processus est démarré
+         * @description Sonde de vie, indépendante de PostgreSQL et Redis.
+         */
+        get: operations["verifierVie"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vérifier la disponibilité des dépendances
+         * @description Retourne 200 uniquement lorsque PostgreSQL et Redis répondent.
+         */
+        get: operations["verifierDisponibilite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -279,6 +319,12 @@ export interface components {
          * @example Pixel 7 – Android 14
          */
         Appareil: string;
+        /**
+         * @description Langue des codes et messages envoyés au compte. Français si absente.
+         * @default fr
+         * @enum {string}
+         */
+        Langue: "fr" | "en";
         InscriptionDto: {
             /** @example Ndong */
             nom: string;
@@ -293,6 +339,7 @@ export interface components {
             accepteConditions: true;
             /** @description Consentement à l'utilisation de la localisation. */
             consentementLocalisation: boolean;
+            langue?: components["schemas"]["Langue"];
         };
         VerificationDto: {
             identifiant: components["schemas"]["Identifiant"];
@@ -315,6 +362,8 @@ export interface components {
             /** @description Jeton d'identité obtenu par le client auprès de Google Sign-In. */
             idToken: string;
             appareil: components["schemas"]["Appareil"];
+            /** @description Langue du compte s'il est créé à cette occasion ; ignorée pour un compte existant. */
+            langue?: components["schemas"]["Langue"];
         };
         /** @description Jeton de rafraîchissement opaque (32 octets encodés en base64url). */
         RefreshToken: string;
@@ -398,7 +447,7 @@ export interface components {
          * @description Code métier stable, utilisé par les clients pour choisir le message affiché.
          * @enum {string}
          */
-        CodeErreur: "VALIDATION" | "IDENTIFIANT_EXISTANT" | "CODE_INVALIDE" | "CODE_EXPIRE" | "IDENTIFIANTS_INCORRECTS" | "COMPTE_NON_VERIFIE" | "COMPTE_SUSPENDU" | "JETON_GOOGLE_INVALIDE" | "SESSION_EXPIREE" | "MOT_DE_PASSE_FAIBLE" | "TROP_DE_TENTATIVES" | "NON_AUTHENTIFIE" | "ACCES_INTERDIT" | "ERREUR_INTERNE";
+        CodeErreur: "VALIDATION" | "IDENTIFIANT_EXISTANT" | "CODE_INVALIDE" | "CODE_EXPIRE" | "IDENTIFIANTS_INCORRECTS" | "COMPTE_NON_VERIFIE" | "COMPTE_SUSPENDU" | "JETON_GOOGLE_INVALIDE" | "SESSION_EXPIREE" | "MOT_DE_PASSE_FAIBLE" | "TROP_DE_TENTATIVES" | "NON_AUTHENTIFIE" | "ACCES_INTERDIT" | "ERREUR_INTERNE" | "ROUTE_INCONNUE" | "SERVICE_INDISPONIBLE" | "ERREUR_PASSERELLE" | "DELAI_DEPASSE";
         /** @description Réponse d'erreur au format « Problem Details » (RFC 9457). */
         Probleme: {
             /**
@@ -505,6 +554,76 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    verifierVie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le processus fonctionne. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "ok";
+                    };
+                };
+            };
+        };
+    };
+    verifierDisponibilite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PostgreSQL et Redis sont disponibles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "ok";
+                        checks: {
+                            /** @constant */
+                            database: "ok";
+                            /** @constant */
+                            redis: "ok";
+                        };
+                    };
+                };
+            };
+            /** @description Au moins une dépendance est indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "error";
+                        checks: {
+                            /** @enum {string} */
+                            database: "ok" | "error";
+                            /** @enum {string} */
+                            redis: "ok" | "error";
+                        };
+                    };
+                };
+            };
+        };
+    };
     inscrire: {
         parameters: {
             query?: never;
