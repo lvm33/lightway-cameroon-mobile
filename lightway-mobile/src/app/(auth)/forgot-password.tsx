@@ -1,168 +1,88 @@
+/**
+ * Mot de passe oublié — maquette 16. Coordonnées reprises de gen_v3.screen_forgot.
+ */
 import React, { useState } from 'react';
-import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-
-import { AppButton } from '@/components/AppButton';
-import { AuthFlowScreen } from '@/components/AuthFlowScreen';
-import { ErrorBanner } from '@/components/ErrorBanner';
-import { FormField } from '@/components/FormField';
-import { colors } from '@/constants/tokens';
+import { C, MW } from '@/components/auth/design';
+import { AuthFrame, MixedLine, Span } from '@/components/auth/kit';
+import { HEROS, Hero, IconBadge } from '@/components/auth/graphics';
+import { BackButton, Cta, ErrorLine, Field, LinkLine, StepHeading } from '@/components/auth/controls';
 import { AuthApiError, requestPasswordReset } from '@/services/authApi';
+import { isEmail, normalizeIdentifiant } from '@/utils/contact';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ identifiant?: string }>();
 
-  const [identifiant, setIdentifiant] = useState(
-    typeof params.identifiant === 'string' ? params.identifiant : '',
-  );
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [identifiant, setIdentifiant] = useState(typeof params.identifiant === 'string' ? params.identifiant : '');
+  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    setErrorMessage(null);
-    const trimmed = identifiant.trim();
-
-    if (!trimmed) {
-      setErrorMessage('Veuillez saisir votre e-mail ou votre numéro de téléphone.');
-      return;
-    }
-
+    const id = normalizeIdentifiant(identifiant);
+    if (!id) return;
+    setError(null);
     setSubmitting(true);
     try {
-      await requestPasswordReset(trimmed);
-      router.push({
-        pathname: '/(auth)/reset-password',
-        params: { identifiant: trimmed },
-      });
-    } catch (error) {
-      setErrorMessage(
-        error instanceof AuthApiError
-          ? error.message
-          : 'Impossible d’envoyer le code pour le moment.',
-      );
+      // Réponse identique, que le compte existe ou non (A7).
+      await requestPasswordReset(id);
+      router.push({ pathname: '/(auth)/reset-password', params: { identifiant: id } });
+    } catch (e) {
+      setError(e instanceof AuthApiError ? e.message : "Impossible d'envoyer le code pour le moment.");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <AuthFlowScreen
-      title="Mot de passe oublié ?"
-      subtitle="Réinitialisation sécurisée en deux étapes."
-      onBack={() => router.back()}
-    >
-      {(scale) => {
-        const styles = createStyles(scale);
-        return (
-          <View style={styles.content}>
-            <Text style={[styles.intro, { fontSize: 11.5 * scale, lineHeight: 17 * scale }]}>
-              Saisissez votre e-mail ou votre numéro de téléphone. Nous enverrons un
-              code à 6 chiffres à l’adresse associée à votre compte.
-            </Text>
+    <AuthFrame>
+      <Hero {...HEROS.oubli} />
+      <BackButton onPress={() => router.back()} />
+      <IconBadge cx={MW / 2} y={268} name="key" />
+      <StepHeading
+        y={356}
+        step="ÉTAPE 1 SUR 2"
+        title="Mot de passe oublié ?"
+        subtitle="Recevez un code pour en choisir un nouveau."
+      />
 
-            <View style={[styles.fieldSlot, { marginTop: 20 * scale }]}>
-              <FormField
-                label="E-mail ou téléphone"
-                placeholder="aicha.ndong@exemple.cm"
-                value={identifiant}
-                onChangeText={setIdentifiant}
-                autoCapitalize="none"
-                autoCorrect={false}
-                scale={scale}
-                leftIcon={
-                  <Image
-                    source={require('@/assets/images/icons/mail.svg')}
-                    style={styles.fieldIcon}
-                    contentFit="contain"
-                  />
-                }
-              />
-            </View>
-
-            {errorMessage ? (
-              <View style={[styles.errorSlot, { marginTop: 12 * scale }]}>
-                <ErrorBanner message={errorMessage} scale={scale} />
-              </View>
-            ) : null}
-
-            <AppButton
-              title="Envoyer le code"
-              onPress={() => void handleSubmit()}
-              loading={submitting}
-              scale={scale}
-              style={[
-                styles.cta,
-                {
-                  marginTop: 26 * scale,
-                  width: 266 * scale,
-                  height: 47 * scale,
-                  borderRadius: 24 * scale,
-                },
-              ]}
-            />
-
-            <Text style={[styles.note, { fontSize: 10 * scale, lineHeight: 15 * scale }]}>
-              Le code est valable 10 minutes. 5 essais sont autorisés. Pour votre
-              sécurité, la réponse est identique même si le compte n’existe pas.
-            </Text>
-
-            <Pressable
-              onPress={() => router.back()}
-              accessibilityRole="link"
-              style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}
-            >
-              <Text style={[styles.backLinkText, { fontSize: 11 * scale }]}>
-                ← Retour à la connexion
-              </Text>
-            </Pressable>
-          </View>
-        );
-      }}
-    </AuthFlowScreen>
+      <Field
+        y={460}
+        icon={isEmail(identifiant) || identifiant === '' ? 'mail' : 'phone'}
+        hint="E-mail ou téléphone"
+        value={identifiant}
+        onChangeText={(t) => {
+          setIdentifiant(t);
+          setError(null);
+        }}
+        error={error !== null}
+        autoFocus
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="send"
+        onSubmitEditing={() => void handleSubmit()}
+      />
+      {error ? (
+        <ErrorLine y={540} text={error} />
+      ) : (
+        <>
+          <MixedLine y={540} size={13}>
+            <Span color={C.text2}>Si un compte correspond, un code vous sera</Span>
+          </MixedLine>
+          <MixedLine y={558} size={13}>
+            <Span color={C.text2}>envoyé par e-mail ou par SMS.</Span>
+          </MixedLine>
+        </>
+      )}
+      <Cta
+        y={590}
+        label="Envoyer le code"
+        onPress={() => void handleSubmit()}
+        disabled={identifiant.trim() === ''}
+        loading={submitting}
+      />
+      <LinkLine y={700} text="Vous vous en souvenez ? " link="Se connecter" onPress={() => router.back()} />
+    </AuthFrame>
   );
-}
-
-function createStyles(scale: number) {
-  return StyleSheet.create({
-    content: {
-      width: '100%',
-    },
-    intro: {
-      fontFamily: 'Outfit_400Regular',
-      color: colors.textSecondary,
-    },
-    fieldSlot: {
-      width: '100%',
-    },
-    fieldIcon: {
-      width: 20 * scale,
-      height: 20 * scale,
-    },
-    errorSlot: {
-      width: '100%',
-    },
-    cta: {
-      alignSelf: 'center',
-    },
-    note: {
-      fontFamily: 'Outfit_400Regular',
-      color: colors.textMuted,
-      textAlign: 'center',
-      marginTop: 18 * scale,
-    },
-    backLink: {
-      alignSelf: 'center',
-      marginTop: 14 * scale,
-      paddingVertical: 6 * scale,
-    },
-    backLinkText: {
-      fontFamily: 'Outfit_600SemiBold',
-      color: colors.textSecondary,
-    },
-    pressed: {
-      opacity: 0.75,
-    },
-  });
 }

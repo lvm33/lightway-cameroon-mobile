@@ -1,275 +1,148 @@
+/**
+ * Réinitialisation — maquettes 17 (saisie) et 18 (erreurs). Coordonnées reprises de gen_v3._reset.
+ */
 import React, { useState } from 'react';
-import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-
-import { AppButton } from '@/components/AppButton';
-import { AuthFlowScreen } from '@/components/AuthFlowScreen';
-import { ErrorBanner } from '@/components/ErrorBanner';
-import { FormField } from '@/components/FormField';
-import { OtpCodeInput } from '@/components/OtpCodeInput';
-import { colors } from '@/constants/tokens';
+import { C, X0 } from '@/components/auth/design';
+import { AuthFrame, DText } from '@/components/auth/kit';
+import { HEROS, Hero, Icon } from '@/components/auth/graphics';
 import {
-  AuthApiError,
-  requestPasswordReset,
-  resetPassword,
-} from '@/services/authApi';
-
-function validatePassword(password: string): string | null {
-  if (password.length < 10) {
-    return 'Le mot de passe doit contenir au moins 10 caractères.';
-  }
-  if (!/[A-Z]/.test(password)) {
-    return 'Le mot de passe doit contenir au moins une lettre majuscule.';
-  }
-  if (!/[a-z]/.test(password)) {
-    return 'Le mot de passe doit contenir au moins une lettre minuscule.';
-  }
-  if (!/[0-9]/.test(password)) {
-    return 'Le mot de passe doit contenir au moins un chiffre.';
-  }
-  return null;
-}
+  BackButton,
+  Criteria,
+  Cta,
+  ErrorLine,
+  Field,
+  LinkLine,
+  OtpInput,
+  passwordCriteria,
+  StepHeading,
+} from '@/components/auth/controls';
+import { AuthApiError, requestPasswordReset, resetPassword } from '@/services/authApi';
+import { maskContact } from '@/utils/contact';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ identifiant?: string }>();
-  const identifiant =
-    typeof params.identifiant === 'string' ? params.identifiant.trim() : '';
+  const identifiant = typeof params.identifiant === 'string' ? params.identifiant : '';
 
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  // Erreur renvoyée par le serveur sur le code (CODE_INVALIDE, CODE_EXPIRE…).
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
 
+  const passwordOk = passwordCriteria(password).every((c) => c.ok);
+  const mismatch = confirmation.length > 0 && confirmation !== password;
+  const canSubmit = code.length === 6 && passwordOk && confirmation === password;
+  const showPasswordError = passwordError || (password.length > 0 && !passwordOk && confirmation.length > 0);
+
   const handleSubmit = async () => {
-    setErrorMessage(null);
-    setInfoMessage(null);
-
-    if (!identifiant) {
-      setErrorMessage('Votre identifiant est manquant. Recommencez la demande.');
-      return;
-    }
-
-    if (code.length !== 6) {
-      setErrorMessage('Veuillez saisir le code à 6 chiffres reçu.');
-      return;
-    }
-
-    const passwordError = validatePassword(password);
-    if (passwordError) {
-      setErrorMessage(passwordError);
-      return;
-    }
-
-    if (password !== confirmation) {
-      setErrorMessage('Les deux mots de passe ne correspondent pas.');
-      return;
-    }
-
+    if (!canSubmit) return;
     setSubmitting(true);
     try {
-      await resetPassword({
-        identifiant,
-        code,
-        nouveauMotDePasse: password,
-      });
-      router.replace({ pathname: '/(auth)', params: { passwordReset: '1' } });
-    } catch (error) {
-      setErrorMessage(
-        error instanceof AuthApiError
-          ? error.message
-          : 'Impossible de réinitialiser le mot de passe pour le moment.',
-      );
+      await resetPassword({ identifiant, code, nouveauMotDePasse: password });
+      router.replace('/(auth)/reset-done');
+    } catch (e) {
+      if (e instanceof AuthApiError && e.code === 'MOT_DE_PASSE_FAIBLE') {
+        setPasswordError(true);
+      } else {
+        setCodeError(e instanceof AuthApiError ? e.message : 'Impossible de réinitialiser le mot de passe pour le moment.');
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleResend = async () => {
-    if (!identifiant) {
-      router.back();
-      return;
-    }
-
-    setErrorMessage(null);
-    setInfoMessage(null);
+    if (!identifiant || resending) return;
     setResending(true);
     try {
       await requestPasswordReset(identifiant);
       setCode('');
-      setInfoMessage('Un nouveau code a été envoyé.');
-    } catch (error) {
-      setErrorMessage(
-        error instanceof AuthApiError
-          ? error.message
-          : 'Impossible de renvoyer le code pour le moment.',
-      );
+      setCodeError(null);
+    } catch (e) {
+      setCodeError(e instanceof AuthApiError ? e.message : 'Impossible de renvoyer le code pour le moment.');
     } finally {
       setResending(false);
     }
   };
 
   return (
-    <AuthFlowScreen
-      title="Nouveau mot de passe"
-      subtitle={identifiant ? `Code envoyé à ${identifiant}` : 'Code de réinitialisation'}
-      onBack={() => router.back()}
-    >
-      {(scale) => {
-        const styles = createStyles(scale);
-        return (
-          <View style={styles.content}>
-            {errorMessage ? <ErrorBanner message={errorMessage} scale={scale} /> : null}
-            {infoMessage ? (
-              <Text style={[styles.info, { fontSize: 10 * scale }]}>{infoMessage}</Text>
-            ) : null}
+    <AuthFrame>
+      <Hero {...HEROS.reinitialisation} />
+      <BackButton onPress={() => router.back()} />
+      <StepHeading
+        y={196}
+        step="ÉTAPE 2 SUR 2"
+        title="Nouveau mot de passe"
+        subtitle={`Code envoyé à ${identifiant ? maskContact(identifiant) : 'votre identifiant'}.`}
+      />
 
-            <OtpCodeInput value={code} onChange={setCode} length={6} />
+      <OtpInput
+        y={300}
+        h={52}
+        value={code}
+        onChange={(v) => {
+          setCode(v);
+          setCodeError(null);
+        }}
+        error={codeError !== null}
+        autoFocus
+      />
+      {codeError ? (
+        <ErrorLine y={374} text={codeError} />
+      ) : (
+        <LinkLine y={374} size={13} text="Vous n'avez rien reçu ? " link="Renvoyer le code" onPress={() => void handleResend()} />
+      )}
 
-            <Text style={[styles.expiry, { fontSize: 10 * scale }]}>
-              Le code expire dans 10 minutes. 5 essais maximum.
-            </Text>
+      <Field
+        y={396}
+        icon="lock"
+        hint="Nouveau mot de passe"
+        value={password}
+        onChangeText={(t) => {
+          setPassword(t);
+          setPasswordError(false);
+        }}
+        secure
+        error={showPasswordError}
+        autoComplete="new-password"
+        textContentType="newPassword"
+      />
+      <Criteria y={458} password={password} />
+      <Field
+        y={508}
+        icon="lock"
+        hint="Confirmer le mot de passe"
+        value={confirmation}
+        onChangeText={setConfirmation}
+        secure
+        error={mismatch}
+        autoComplete="new-password"
+        textContentType="newPassword"
+      />
 
-            <View style={[styles.fieldSlot, { marginTop: 18 * scale }]}>
-              <FormField
-                label="Nouveau mot de passe"
-                placeholder="Nouveau mot de passe"
-                value={password}
-                onChangeText={setPassword}
-                isPassword
-                autoCapitalize="none"
-                autoCorrect={false}
-                scale={scale}
-                leftIcon={
-                  <Image
-                    source={require('@/assets/images/icons/lock.svg')}
-                    style={styles.fieldIcon}
-                    contentFit="contain"
-                  />
-                }
-              />
-            </View>
+      {mismatch ? (
+        <ErrorLine y={586} text="Les mots de passe ne correspondent pas." />
+      ) : (
+        <>
+          <Icon name="log-out" x={X0 + 8} y={584} size={18} color={C.primary} />
+          <DText x={X0 + 34} y={598} size={12} color={C.text2}>
+            Vous serez déconnecté de tous vos appareils.
+          </DText>
+        </>
+      )}
 
-            <View style={[styles.fieldSlot, { marginTop: 14 * scale }]}>
-              <FormField
-                label="Confirmer le mot de passe"
-                placeholder="Confirmer le mot de passe"
-                value={confirmation}
-                onChangeText={setConfirmation}
-                isPassword
-                autoCapitalize="none"
-                autoCorrect={false}
-                scale={scale}
-                leftIcon={
-                  <Image
-                    source={require('@/assets/images/icons/lock.svg')}
-                    style={styles.fieldIcon}
-                    contentFit="contain"
-                  />
-                }
-              />
-            </View>
-
-            <Text style={[styles.rule, { fontSize: 9.8 * scale, lineHeight: 14 * scale }]}>
-              10 caractères minimum, une majuscule, une minuscule et un chiffre.
-              Toutes vos sessions seront déconnectées.
-            </Text>
-
-            <AppButton
-              title="Réinitialiser le mot de passe"
-              onPress={() => void handleSubmit()}
-              loading={submitting}
-              scale={scale}
-              style={[
-                styles.cta,
-                {
-                  marginTop: 20 * scale,
-                  width: 266 * scale,
-                  height: 47 * scale,
-                  borderRadius: 24 * scale,
-                },
-              ]}
-            />
-
-            <Pressable
-              onPress={() => void handleResend()}
-              disabled={resending || submitting}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.resend, pressed && styles.pressed]}
-            >
-              <Text style={[styles.linkText, { fontSize: 11 * scale }]}>
-                {resending ? 'Envoi en cours…' : 'Renvoyer le code'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.back()}
-              accessibilityRole="link"
-              style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}
-            >
-              <Text style={[styles.linkText, { fontSize: 11 * scale }]}>
-                ← Retour à la connexion
-              </Text>
-            </Pressable>
-          </View>
-        );
-      }}
-    </AuthFlowScreen>
+      <Cta
+        y={626}
+        label="Réinitialiser le mot de passe"
+        onPress={() => void handleSubmit()}
+        disabled={!canSubmit}
+        loading={submitting}
+      />
+    </AuthFrame>
   );
-}
-
-function createStyles(scale: number) {
-  return StyleSheet.create({
-    content: {
-      width: '100%',
-      paddingBottom: 24 * scale,
-    },
-    info: {
-      fontFamily: 'Outfit_500Medium',
-      color: colors.success,
-      marginBottom: 10 * scale,
-    },
-    expiry: {
-      fontFamily: 'Outfit_400Regular',
-      color: colors.textMuted,
-      textAlign: 'center',
-      marginTop: 12 * scale,
-    },
-    fieldSlot: {
-      width: '100%',
-    },
-    fieldIcon: {
-      width: 20 * scale,
-      height: 20 * scale,
-    },
-    rule: {
-      fontFamily: 'Outfit_400Regular',
-      color: colors.textMuted,
-      textAlign: 'center',
-      marginTop: 12 * scale,
-    },
-    cta: {
-      alignSelf: 'center',
-    },
-    resend: {
-      alignSelf: 'center',
-      marginTop: 14 * scale,
-      paddingVertical: 6 * scale,
-    },
-    backLink: {
-      alignSelf: 'center',
-      paddingVertical: 6 * scale,
-    },
-    linkText: {
-      fontFamily: 'Outfit_600SemiBold',
-      color: colors.textSecondary,
-    },
-    pressed: {
-      opacity: 0.75,
-    },
-  });
 }

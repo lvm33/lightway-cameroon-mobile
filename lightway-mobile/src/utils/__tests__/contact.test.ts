@@ -31,7 +31,7 @@ describe('splitFullName', () => {
 
 describe('maskContact', () => {
   it('masque un e-mail et un numéro', () => {
-    expect(maskContact('aicha.ndong@exemple.cm')).toBe('ai•••@exemple.cm');
-    expect(maskContact('+237690000042')).toBe('+237 6•• ••• •• 42');
+    expect(maskContact('aicha.ndong@exemple.cm')).toBe('aicha.n•••@exemple.cm');
+    expect(maskContact('+237690000042')).toBe('+237 6•• •• •• 42');
   });
 });
