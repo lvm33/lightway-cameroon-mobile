@@ -25,6 +25,28 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Client API typé (contrat OpenAPI)
+
+Le contrat du microservice « Identité et accès » est copié dans `docs/api/identite.openapi.yaml`. La source de vérité est `apps/identite-service/docs/api/openapi.yaml` dans le dépôt backend : quand elle change, recopiez-la ici.
+
+| Commande | Rôle |
+|---|---|
+| `npm run api:types` | Régénère `src/api/identite.schema.ts` depuis le contrat. Fichier généré : ne pas le modifier à la main, mais le committer. |
+| `npm run api:mock` | Lance une fausse API (Prism) sur le port 4010, qui répond selon les exemples du contrat. |
+
+Le code appelle l'API par `src/services/authApi.ts`, qui s'appuie sur `src/api/client.ts` (openapi-fetch) :
+
+- `publicClient` pour les routes `/api/v1/auth/*`, sans jeton ;
+- `apiClient` pour les routes protégées : il ajoute le jeton d'accès et, sur une réponse 401, renouvelle la session une seule fois puis rejoue la requête.
+
+Les erreurs du serveur (RFC 9457) deviennent des `AuthApiError` avec `code`, `retryAfter` (réponses 429) et `fieldErrors` (code VALIDATION).
+
+Pour développer sans le backend : lancez `npm run api:mock`, puis mettez dans `.env` l'adresse de Prism vue depuis l'appareil (voir `.env.example`) et relancez `npx expo start -c`.
+
+## Authentication setup
+
+Copy `.env.example` to `.env` and fill in the Google client IDs. The mobile app sends the Google `idToken` to `POST /api/v1/auth/google`, and password reset uses `POST /api/v1/auth/password/forgot` then `POST /api/v1/auth/password/reset`. Without client IDs, the Google button displays a configuration message instead of opening a sign-in flow.
+
 ## Get a fresh project
 
 When you're ready, run:

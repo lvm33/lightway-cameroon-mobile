@@ -1,0 +1,43 @@
+name: Mobile
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Lint, types et tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lightway-mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: lightway-mobile/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Vérification des types
+        run: npm run typecheck
+
+      - name: Types de l'API à jour avec le contrat
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/api/identite.schema.ts
+
+      - name: Tests
+        run: npm test -- --ci
