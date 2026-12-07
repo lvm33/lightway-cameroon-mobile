@@ -16,9 +16,8 @@ const IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 
 const SCOPES = ['openid', 'email', 'profile'];
 
-export const isGoogleSignInConfigured = Boolean(
-  WEB_CLIENT_ID || ANDROID_CLIENT_ID || IOS_CLIENT_ID,
-);
+/** Vrai si un client est configuré pour la plateforme courante (sinon Google refuserait la demande). */
+export const isGoogleSignInConfigured = Boolean(getClientId());
 
 export function googleSignInSetupError(): string {
   return 'La connexion Google n’est pas encore configurée sur cette application.';
@@ -43,7 +42,9 @@ export function useGoogleAuth() {
       webClientId: WEB_CLIENT_ID || undefined,
       scopes: SCOPES,
       responseType: Platform.OS === 'web' ? ResponseType.IdToken : ResponseType.Code,
-      shouldAutoExchangeCode: true,
+      // L'auto-échange du hook est invisible pour l'appelant et consommerait le code
+      // (à usage unique) en concurrence avec l'échange manuel ci-dessous.
+      shouldAutoExchangeCode: false,
       selectAccount: true,
     },
     {
