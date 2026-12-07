@@ -48,7 +48,7 @@ export function useGoogleAuth() {
       selectAccount: true,
     },
     {
-      native: 'lightwaymobile:/oauthredirect',
+      native: 'com.anonymous.lightwaymobile:/oauthredirect',
       path: 'oauthredirect',
     },
   );
