@@ -33,7 +33,7 @@ export function SimpleScreen({ title, subtitle, onReturnToZones }: SimpleScreenP
           <Text
             style={[
               styles.title,
-              { top: 200 * scale, fontSize: 25 * scale, lineHeight: 20 * scale },
+              { top: 194 * scale, fontSize: 25 * scale, lineHeight: 32 * scale },
             ]}
           >
             {title}

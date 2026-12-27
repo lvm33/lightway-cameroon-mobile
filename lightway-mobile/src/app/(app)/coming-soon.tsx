@@ -104,7 +104,7 @@ export default function ComingSoonScreen() {
           <Text
             style={[
               styles.title,
-              { top: 370 * scale, fontSize: 25 * scale, lineHeight: 20 * scale },
+              { top: 364 * scale, fontSize: 25 * scale, lineHeight: 32 * scale },
             ]}
           >
             Bientôt disponible
