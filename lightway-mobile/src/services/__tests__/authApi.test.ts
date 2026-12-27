@@ -1,6 +1,7 @@
 import {
   AuthApiError,
   login,
+  loginWithGoogle,
   logout,
   register,
   requestPasswordReset,
@@ -67,6 +68,35 @@ describe('login', () => {
   it('signale un réseau indisponible avec le statut 0', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
     await expect(login('a@b.cm', 'x')).rejects.toMatchObject({ status: 0 });
+  });
+});
+
+describe('loginWithGoogle', () => {
+  it('envoie l’idToken, l’appareil et la langue du téléphone, sans jeton, et renvoie les jetons', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, JETONS));
+
+    const jetons = await loginWithGoogle('id-token-google');
+
+    expect(jetons).toEqual({ accessToken: 'jwt-acces', refreshToken: JETONS.refreshToken });
+    const req = sentRequest();
+    expect(req.method).toBe('POST');
+    expect(new URL(req.url).pathname).toBe('/api/v1/auth/google');
+    expect(req.headers.get('Authorization')).toBeNull();
+    expect(await req.json()).toEqual({
+      idToken: 'id-token-google',
+      appareil: 'Pixel 7 – Android – 14',
+      langue: deviceLanguage(),
+    });
+  });
+
+  it('transforme un 401 JETON_GOOGLE_INVALIDE en AuthApiError avec son code', async () => {
+    fetchMock.mockResolvedValueOnce(json(401, probleme(401, 'JETON_GOOGLE_INVALIDE')));
+
+    await expect(loginWithGoogle('jeton-casse')).rejects.toMatchObject({
+      name: 'AuthApiError',
+      status: 401,
+      code: 'JETON_GOOGLE_INVALIDE',
+    });
   });
 });
 

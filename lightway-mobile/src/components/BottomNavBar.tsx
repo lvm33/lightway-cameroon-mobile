@@ -1,90 +1,66 @@
 import React from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 
 import { colors } from '@/constants/tokens';
 import { useDesignScale } from '@/hooks/useDesignScale';
 
+const TABS = [
+  {
+    label: 'Accueil',
+    href: '/(app)',
+    pathname: '/',
+    icon: require('@/assets/images/icons/nav-home.svg'),
+  },
+  {
+    label: 'Réglages',
+    href: '/(app)/settings',
+    pathname: '/settings',
+    icon: require('@/assets/images/icons/nav-sliders.svg'),
+  },
+  {
+    label: 'Zones hors connexion',
+    href: '/(app)/coming-soon',
+    pathname: '/coming-soon',
+    icon: require('@/assets/images/icons/nav-cloud.svg'),
+  },
+  {
+    label: 'Profil',
+    href: '/(app)/profile',
+    pathname: '/profile',
+    icon: require('@/assets/images/icons/nav-user.svg'),
+  },
+] as const;
+
 export function BottomNavBar() {
   const router = useRouter();
+  const pathname = usePathname();
   const scale = useDesignScale();
   const styles = React.useMemo(() => createStyles(scale), [scale]);
 
   return (
-    <View
-      style={[
-        styles.nav,
-        {
-          left: 13 * scale,
-          top: 601 * scale,
-          width: 280 * scale,
-          height: 56 * scale,
-          borderRadius: 28 * scale,
-          borderWidth: 1 * scale,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.pill,
-          {
-            left: 124 * scale,
-            top: 8 * scale,
-            width: 90 * scale,
-            height: 40 * scale,
-            borderRadius: 20 * scale,
-          },
-        ]}
-      />
-      <Pressable
-        onPress={() => router.navigate('/(app)')}
-        style={[styles.navIconButton, { left: 26 * scale, top: 18 * scale, width: 20 * scale, height: 20 * scale }]}
-        accessibilityRole="button"
-        accessibilityLabel="Accueil"
-      >
-        <Image
-          source={require('@/assets/images/icons/nav-home.svg')}
-          style={styles.navIconFill}
-          contentFit="contain"
-        />
-      </Pressable>
-      <Pressable
-        onPress={() => router.navigate('/(app)/settings')}
-        style={[styles.navIconButton, { left: 85 * scale, top: 18 * scale, width: 20 * scale, height: 20 * scale }]}
-        accessibilityRole="button"
-        accessibilityLabel="Réglages"
-      >
-        <Image
-          source={require('@/assets/images/icons/nav-sliders.svg')}
-          style={styles.navIconFill}
-          contentFit="contain"
-        />
-      </Pressable>
-      <Pressable
-        onPress={() => router.navigate('/(app)/coming-soon')}
-        style={[styles.navCloudButton, { left: 124 * scale, top: 8 * scale, width: 90 * scale, height: 40 * scale }]}
-        accessibilityRole="button"
-        accessibilityLabel="Zones hors connexion"
-      >
-        <Image
-          source={require('@/assets/images/icons/nav-cloud.svg')}
-          style={[styles.navCloudIcon, { left: 35 * scale, top: 10 * scale, width: 20 * scale, height: 20 * scale }]}
-          contentFit="contain"
-        />
-      </Pressable>
-      <Pressable
-        onPress={() => router.navigate('/(app)/profile')}
-        style={[styles.navIconButton, { left: 233 * scale, top: 18 * scale, width: 20 * scale, height: 20 * scale }]}
-        accessibilityRole="button"
-        accessibilityLabel="Profil"
-      >
-        <Image
-          source={require('@/assets/images/icons/nav-user.svg')}
-          style={styles.navIconFill}
-          contentFit="contain"
-        />
-      </Pressable>
+    <View style={styles.nav}>
+      {TABS.map((tab) => {
+        const active = pathname === tab.pathname;
+        return (
+          <Pressable
+            key={tab.href}
+            onPress={() => router.navigate(tab.href)}
+            style={[styles.tab, active && styles.tabActive]}
+            accessibilityRole="button"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: active }}
+          >
+            <Image
+              source={tab.icon}
+              style={styles.icon}
+              contentFit="contain"
+              tintColor={active ? colors.black : '#777777'}
+            />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -93,27 +69,34 @@ function createStyles(scale: number) {
   return StyleSheet.create({
     nav: {
       position: 'absolute',
+      left: 13 * scale,
+      top: 601 * scale,
+      width: 280 * scale,
+      height: 56 * scale,
+      borderRadius: 28 * scale,
+      borderWidth: 1 * scale,
+      paddingHorizontal: 8 * scale,
+      flexDirection: 'row',
+      alignItems: 'center',
       backgroundColor: '#171717',
       borderColor: '#262626',
     },
-    pill: {
-      position: 'absolute',
-      backgroundColor: colors.orange,
-    },
-    navIconButton: {
-      position: 'absolute',
+    // Les onglets inactifs se partagent la place laissée par la pastille de l'onglet actif.
+    tab: {
+      flex: 1,
+      height: 40 * scale,
+      borderRadius: 20 * scale,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    navIconFill: {
-      width: '100%',
-      height: '100%',
+    tabActive: {
+      flex: 0,
+      flexBasis: 90 * scale,
+      backgroundColor: colors.orange,
     },
-    navCloudButton: {
-      position: 'absolute',
-    },
-    navCloudIcon: {
-      position: 'absolute',
+    icon: {
+      width: 20 * scale,
+      height: 20 * scale,
     },
   });
 }
