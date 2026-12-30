@@ -7,4 +7,11 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    rules: {
+      // TypeScript (tsc --noEmit) already validates module resolution.
+      // The import resolver can miss React Native packages in this environment.
+      'import/no-unresolved': 'off',
+    },
+  },
 ]);
