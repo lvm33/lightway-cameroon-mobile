@@ -12,6 +12,7 @@ import { View } from 'react-native';
 
 import { BrandSplash } from '@/components/auth/BrandSplash';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { NavigationProvider } from '@/context/NavigationContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -52,5 +53,13 @@ export default function RootLayout() {
   const fontsReady = fontsLoaded || Boolean(fontError);
 
   // Le splash natif reste affiché jusqu'au chargement des polices ; BrandSplash prend le relais.
-  return <AuthProvider>{fontsReady ? <RootNavigator /> : null}</AuthProvider>;
+  return (
+    <AuthProvider>
+      {fontsReady ? (
+        <NavigationProvider>
+          <RootNavigator />
+        </NavigationProvider>
+      ) : null}
+    </AuthProvider>
+  );
 }
