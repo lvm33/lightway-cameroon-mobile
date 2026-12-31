@@ -125,6 +125,12 @@ export async function resendVerificationCode(identifiant: string): Promise<void>
 
 // ------------------------------------------------------------------ connexion
 
+/** Second facteur réservé aux administrateurs, qui passent par la plateforme web. */
+function tokensConducteur(data: Schemas['JetonsDto'] | Schemas['SecondFacteurRequisDto']): AuthTokens {
+  if ('secondFacteurRequis' in data) throw new AuthApiError(errorMessage('SECOND_FACTEUR'), 200);
+  return toTokens(data);
+}
+
 /** POST /login : connexion par identifiant et mot de passe. */
 export async function login(identifiant: string, motDePasse: string): Promise<AuthTokens> {
   const data = await call(
@@ -132,11 +138,7 @@ export async function login(identifiant: string, motDePasse: string): Promise<Au
       body: { identifiant, motDePasse, appareil: getDeviceLabel() },
     }),
   );
-  if ('secondFacteurRequis' in data) {
-    // Second facteur réservé aux administrateurs, qui passent par la plateforme web.
-    throw new AuthApiError(errorMessage('SECOND_FACTEUR'), 200);
-  }
-  return toTokens(data);
+  return tokensConducteur(data);
 }
 
 /**
@@ -149,7 +151,7 @@ export async function loginWithGoogle(idToken: string): Promise<AuthTokens> {
       body: { idToken, appareil: getDeviceLabel(), langue: deviceLanguage() },
     }),
   );
-  return toTokens(data);
+  return tokensConducteur(data);
 }
 
 /** POST /logout : ferme la session côté serveur (opération idempotente). */

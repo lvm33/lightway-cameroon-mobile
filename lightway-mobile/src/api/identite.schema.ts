@@ -128,7 +128,8 @@ export interface paths {
          *       POST /login/second-factor.
          *
          *     Après 5 échecs en 15 minutes pour un même identifiant ou une même adresse IP,
-         *     les tentatives sont refusées avec 429.
+         *     les tentatives sont refusées avec 429. Un administrateur reçoit au plus 5 codes de
+         *     second facteur par heure (429 ensuite) ; une connexion réussie remet ce compte à zéro.
          */
         post: operations["connecter"];
         delete?: never;
@@ -174,6 +175,8 @@ export interface paths {
          *     - Compte Google déjà lié : connexion.
          *     - E-mail correspondant à un compte existant : liaison du compte Google, puis connexion.
          *     - Sinon : création d'un compte ACTIF (réponse 201).
+         *     - Administrateur : aucun jeton n'est renvoyé. Un code de second facteur est envoyé par
+         *       e-mail et la connexion se termine avec POST /login/second-factor.
          *
          *     Aucun compte n'est créé ni lié si Google n'a pas vérifié l'adresse e-mail.
          */
@@ -858,7 +861,16 @@ export interface operations {
             };
         };
         responses: {
-            200: components["responses"]["Jetons"];
+            /** @description Connexion réussie, ou second facteur requis pour un administrateur. */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["CookieRefresh"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JetonsDto"] | components["schemas"]["SecondFacteurRequisDto"];
+                };
+            };
             /** @description Compte créé avec Google, utilisateur connecté. */
             201: {
                 headers: {
@@ -879,7 +891,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Probleme"];
                 };
             };
-            /** @description Compte suspendu (COMPTE_SUSPENDU). */
+            /** @description Compte suspendu (COMPTE_SUSPENDU), ou administrateur invité pas encore activé (COMPTE_NON_VERIFIE). */
             403: {
                 headers: {
                     [name: string]: unknown;

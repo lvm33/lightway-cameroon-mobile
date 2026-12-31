@@ -89,6 +89,15 @@ describe('loginWithGoogle', () => {
     });
   });
 
+  it('renvoie un administrateur vers la plateforme web, sans ouvrir de session', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { secondFacteurRequis: true, canal: 'EMAIL' }));
+
+    await expect(loginWithGoogle('id-token-admin')).rejects.toMatchObject({
+      name: 'AuthApiError',
+      message: 'Ce compte doit se connecter depuis la plateforme web.',
+    });
+  });
+
   it('transforme un 401 JETON_GOOGLE_INVALIDE en AuthApiError avec son code', async () => {
     fetchMock.mockResolvedValueOnce(json(401, probleme(401, 'JETON_GOOGLE_INVALIDE')));
 
