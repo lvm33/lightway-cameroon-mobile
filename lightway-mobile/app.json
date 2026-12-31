@@ -35,7 +35,14 @@
         }
       ],
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "LightWay utilise votre position pour vous guider et vous prévenir des dangers de la route."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

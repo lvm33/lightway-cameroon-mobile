@@ -54,14 +54,30 @@ export default function AppHomeScreen() {
           </Text>
 
           <AppButton
-            title="Zones hors connexion"
-            onPress={() => router.replace('/(app)/coming-soon')}
+            title="Ouvrir la carte"
+            onPress={() => router.push('/(app)/conduite')}
             scale={scale}
             style={[
               styles.button,
               {
                 left: 20 * scale,
                 top: 210 * scale,
+                width: 266 * scale,
+                height: 47 * scale,
+                borderRadius: 24 * scale,
+              },
+            ]}
+          />
+          <AppButton
+            title="Zones hors connexion"
+            onPress={() => router.replace('/(app)/coming-soon')}
+            variant="darkSurface"
+            scale={scale}
+            style={[
+              styles.button,
+              {
+                left: 20 * scale,
+                top: 267 * scale,
                 width: 266 * scale,
                 height: 47 * scale,
                 borderRadius: 24 * scale,
@@ -77,13 +93,31 @@ export default function AppHomeScreen() {
               styles.button,
               {
                 left: 20 * scale,
-                top: 267 * scale,
+                top: 324 * scale,
                 width: 266 * scale,
                 height: 47 * scale,
                 borderRadius: 24 * scale,
               },
             ]}
           />
+          {__DEV__ ? (
+            <AppButton
+              title="Simulateur GPS"
+              onPress={() => router.push('/(app)/simulateur')}
+              variant="darkSurface"
+              scale={scale}
+              style={[
+                styles.button,
+                {
+                  left: 20 * scale,
+                  top: 381 * scale,
+                  width: 266 * scale,
+                  height: 47 * scale,
+                  borderRadius: 24 * scale,
+                },
+              ]}
+            />
+          ) : null}
           <BottomNavBar />
         </View>
       </ScrollView>

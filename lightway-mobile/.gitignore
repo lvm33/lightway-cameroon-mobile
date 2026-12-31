@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# MapLibre GL JS pour le web, copié par npm install
+/public/maplibre/

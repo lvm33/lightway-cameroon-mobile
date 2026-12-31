@@ -7,6 +7,8 @@ export default function AppGroupLayout() {
       <Stack.Screen name="coming-soon" />
       <Stack.Screen name="settings" />
       <Stack.Screen name="profile" />
+      <Stack.Screen name="conduite" />
+      <Stack.Screen name="simulateur" />
     </Stack>
   );
 }

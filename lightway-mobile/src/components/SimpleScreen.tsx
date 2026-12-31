@@ -11,9 +11,11 @@ interface SimpleScreenProps {
   title: string;
   subtitle: string;
   onReturnToZones: () => void;
+  /** Réglage propre à l'écran, sous le bouton de retour. */
+  action?: { title: string; onPress: () => void };
 }
 
-export function SimpleScreen({ title, subtitle, onReturnToZones }: SimpleScreenProps) {
+export function SimpleScreen({ title, subtitle, onReturnToZones, action }: SimpleScreenProps) {
   const scale = useDesignScale();
   const styles = React.useMemo(() => createStyles(scale), [scale]);
 
@@ -62,6 +64,24 @@ export function SimpleScreen({ title, subtitle, onReturnToZones }: SimpleScreenP
               },
             ]}
           />
+          {action ? (
+            <AppButton
+              title={action.title}
+              onPress={action.onPress}
+              variant="darkSurface"
+              scale={scale}
+              style={[
+                styles.button,
+                {
+                  left: 20 * scale,
+                  top: 357 * scale,
+                  width: 266 * scale,
+                  height: 47 * scale,
+                  borderRadius: 24 * scale,
+                },
+              ]}
+            />
+          ) : null}
           <BottomNavBar />
         </View>
       </ScrollView>

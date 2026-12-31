@@ -27,11 +27,11 @@ You can start developing by editing the files inside the **src/app** directory. 
 
 ## Client API typé (contrat OpenAPI)
 
-Le contrat du microservice « Identité et accès » est copié dans `docs/api/identite.openapi.yaml`. La source de vérité est `apps/identite-service/docs/api/openapi.yaml` dans le dépôt backend : quand elle change, recopiez-la ici.
+Le contrat du microservice « Identité et accès » est copié dans `docs/api/identite.openapi.yaml`. La source de vérité est `apps/identite-service/docs/api/openapi.yaml` dans le dépôt backend : quand elle change, recopiez-la ici. Le contrat du microservice « Conduite » suit la même règle : `docs/api/conduite.openapi.yaml`, recopié depuis `apps/conduite-service/docs/api/openapi.yaml`.
 
 | Commande | Rôle |
 |---|---|
-| `npm run api:types` | Régénère `src/api/identite.schema.ts` depuis le contrat. Fichier généré : ne pas le modifier à la main, mais le committer. |
+| `npm run api:types` | Régénère `src/api/identite.schema.ts` et `src/api/conduite.schema.ts` depuis les contrats. Fichiers générés : ne pas les modifier à la main, mais les committer. |
 | `npm run api:mock` | Lance une fausse API (Prism) sur le port 4010, qui répond selon les exemples du contrat. |
 
 Le code appelle l'API par `src/services/authApi.ts`, qui s'appuie sur `src/api/client.ts` (openapi-fetch) :
@@ -42,6 +42,16 @@ Le code appelle l'API par `src/services/authApi.ts`, qui s'appuie sur `src/api/c
 Les erreurs du serveur (RFC 9457) deviennent des `AuthApiError` avec `code`, `retryAfter` (réponses 429) et `fieldErrors` (code VALIDATION).
 
 Pour développer sans le backend : lancez `npm run api:mock`, puis mettez dans `.env` l'adresse de Prism vue depuis l'appareil (voir `.env.example`) et relancez `npx expo start -c`.
+
+## Conduite : carte, navigation et simulateur GPS
+
+Le code est dans `src/features/conduite/` : `domaine/` (règles de guidage, sans React ni Expo), `ports/`, `adaptateurs/` (GPS, voix, API), `vue-modeles/`, `carte/` (MapLibre), `composants/` et `vues/`.
+
+- **Expo Go ne suffit plus** : MapLibre contient du code natif. Construisez l'application une fois avec `npx expo run:android`, puis lancez `npx expo start`.
+- **Carte** : tuiles OpenStreetMap servies par [OpenFreeMap](https://openfreemap.org), sans clé. La mention « © OpenStreetMap » est obligatoire et doit rester visible.
+- **Navigation** : ouvrez `/conduite?lat=4.0511&lon=9.7043` pour démarrer vers une destination ; sans paramètre, l'écran est en conduite libre. L'itinéraire vient de `conduite-service`, qui a besoin d'OSRM (README du dépôt backend).
+- **Simulateur** (développement seulement) : bouton « Simulateur GPS » de l'accueil. Il rejoue le trajet Yaoundé – Douala, en temps réel ou accéléré, avec sortie d'itinéraire, perte du signal ou précision dégradée. Il ne demande ni GPS ni serveur. Le trajet (`simulation/donnees/`) a été calculé par OSRM, et non enregistré sur la route ; un GPX enregistré peut le remplacer. Les points de prévention du simulateur sont fictifs et ne sont pas dans l'application publiée.
+- **Web** : si Metro affiche « Failed to start watch mode », lancez-le avec la variable `CI=1` (sans rechargement automatique).
 
 ## Authentication setup
 

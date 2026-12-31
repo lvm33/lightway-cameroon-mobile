@@ -37,7 +37,7 @@ jobs:
       - name: Types de l'API à jour avec le contrat
         run: |
           npm run api:types
-          git diff --exit-code -- src/api/identite.schema.ts
+          git diff --exit-code -- src/api/identite.schema.ts src/api/conduite.schema.ts
 
       - name: Tests
         run: npm test -- --ci
