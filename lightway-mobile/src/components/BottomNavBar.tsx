@@ -74,10 +74,10 @@ export function BottomNavBar() {
         />
       </Pressable>
       <Pressable
-        onPress={() => router.navigate('/(app)/profile')}
+        onPress={() => router.navigate('/(app)/favorites')}
         style={[styles.navIconButton, { left: 233 * scale, top: 18 * scale, width: 20 * scale, height: 20 * scale }]}
         accessibilityRole="button"
-        accessibilityLabel="Profil"
+        accessibilityLabel="Favoris"
       >
         <Image
           source={require('@/assets/images/icons/nav-user.svg')}
